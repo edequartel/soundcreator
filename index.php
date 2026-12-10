@@ -68,16 +68,14 @@ $isDeveloper = audiocreator_is_developer();
           <button id="btnSoundHelp" type="button" class="btn btn-icon" aria-label="Help: sounds genereren" aria-controls="soundHelpModal">
             <i class="ti ti-help-circle"></i>
           </button>
-          <?php if ($isDeveloper): ?>
-            <a class="btn" href="./instructions.php">
-              <i class="ti ti-book-2 me-1"></i>
-              Instructies
-            </a>
-            <button id="btnGitPull" type="button" class="btn">
-              <i class="ti ti-git-pull-request me-1"></i>
-              <span id="btnGitPullLabel">Bijwerken</span>
-            </button>
-          <?php endif; ?>
+          <a class="btn" href="./instructions.php">
+            <i class="ti ti-book-2 me-1"></i>
+            Instructies
+          </a>
+          <button id="btnGitPull" type="button" class="btn">
+            <i class="ti ti-git-pull-request me-1"></i>
+            <span id="btnGitPullLabel">Bijwerken</span>
+          </button>
           <form method="post">
             <input type="hidden" name="action" value="logout" />
             <button type="submit" class="btn btn-icon" aria-label="Uitloggen">
@@ -94,26 +92,26 @@ $isDeveloper = audiocreator_is_developer();
           <div class="card audio-card">
             <div class="card-body">
               <div class="row g-3">
-                <div class="col-12 <?= $isDeveloper ? 'col-lg-5' : 'col-md-7' ?>">
+                <div class="col-12 col-lg-5">
                   <label class="form-label" for="voiceId">Stem</label>
                   <div class="input-group">
                     <select id="voiceId" class="form-select">
                       <option value="">Stemmen laden...</option>
                     </select>
+                    <button id="btnVoiceInfo" type="button" class="btn" disabled>
+                      <i class="ti ti-info-circle me-1"></i>
+                      Informatie
+                    </button>
                     <?php if ($isDeveloper): ?>
-                      <button id="btnVoiceInfo" type="button" class="btn" disabled>
-                        <i class="ti ti-info-circle me-1"></i>
-                        Informatie
-                      </button>
                       <a class="btn" href="./add_voice.php">
-                        <i class="ti ti-plus me-1"></i>
-                        Stem toevoegen
+                        <i class="ti ti-settings me-1"></i>
+                        Stemmen beheren
                       </a>
                     <?php endif; ?>
                   </div>
                 </div>
 
-                <div class="col-12 <?= $isDeveloper ? 'col-lg-4' : 'col-md-5' ?>">
+                <div class="col-12 col-lg-4">
                   <label class="form-label" for="modelId">ElevenLabs-model</label>
                   <select id="modelId" class="form-select" aria-describedby="modelListStatus">
                     <option value="eleven_v4">Eleven v4 (aanbevolen voor audiotags)</option>
@@ -126,15 +124,13 @@ $isDeveloper = audiocreator_is_developer();
                   <div id="modelListStatus" class="form-hint" role="status"></div>
                 </div>
 
-                <?php if ($isDeveloper): ?>
-                  <div class="col-12 col-lg-3">
-                    <label class="form-label" for="mergeGapMs">Pauze tussen fragmenten</label>
-                    <div class="input-group">
-                      <input id="mergeGapMs" class="form-control" type="number" min="0" max="5000" step="50" value="500" />
-                      <span class="input-group-text">ms</span>
-                    </div>
+                <div class="col-12 col-lg-3">
+                  <label class="form-label" for="mergeGapMs">Pauze tussen fragmenten</label>
+                  <div class="input-group">
+                    <input id="mergeGapMs" class="form-control" type="number" min="0" max="5000" step="50" value="500" />
+                    <span class="input-group-text">ms</span>
                   </div>
-                <?php endif; ?>
+                </div>
 
                 <div class="col-12">
                   <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
@@ -151,15 +147,13 @@ $isDeveloper = audiocreator_is_developer();
                         <i class="ti ti-eraser me-1"></i>
                         Tekst wissen
                       </button>
-                      <?php if ($isDeveloper): ?>
-                        <button id="btnAppendHashPerLine" class="btn" type="button" aria-label="# achter elke regel">
-                          <i class="ti ti-hash me-1" aria-hidden="true"></i>
-                          achter elke regel
-                        </button>
-                        <button id="btnToggleLog" class="btn btn-icon" type="button" title="Logboek tonen" aria-label="Logboek tonen" aria-controls="logPanel" aria-expanded="false">
-                          <i class="ti ti-terminal-2"></i>
-                        </button>
-                      <?php endif; ?>
+                      <button id="btnAppendHashPerLine" class="btn" type="button" aria-label="# achter elke regel">
+                        <i class="ti ti-hash me-1" aria-hidden="true"></i>
+                        achter elke regel
+                      </button>
+                      <button id="btnToggleLog" class="btn btn-icon" type="button" title="Logboek tonen" aria-label="Logboek tonen" aria-controls="logPanel" aria-expanded="false">
+                        <i class="ti ti-terminal-2"></i>
+                      </button>
                     </div>
 
                     <div class="btn-list audio-actions">
@@ -179,65 +173,61 @@ $isDeveloper = audiocreator_is_developer();
                   </div>
                 </div>
 
-                <?php if ($isDeveloper): ?>
-                  <div class="col-12">
-                    <div class="audio-download-options">
-                      <div class="audio-filename-option">
-                        <label class="form-check audio-option-check">
-                          <input id="chkUseCustomDownloadFilename" class="form-check-input" type="checkbox" />
-                          <span class="form-check-label">Eigen bestandsnaam</span>
-                        </label>
-                        <input id="customDownloadFilename" class="form-control" type="text" aria-label="Bestandsnaam voor MP3-download" placeholder="Bijvoorbeeld: mijn-audio.mp3" disabled />
-                      </div>
-                      <div class="audio-numbering-option">
-                        <label class="form-check audio-option-check">
-                          <input id="chkIndexFilenames" class="form-check-input" type="checkbox" />
-                          <span class="form-check-label">Bestanden nummeren <span class="text-secondary">(0001_, 0002_, 0003_)</span></span>
-                        </label>
-                        <div class="d-flex align-items-center gap-2">
-                          <label for="downloadStartNumber">Startnummer</label>
-                          <input id="downloadStartNumber" class="form-control form-control-sm w-auto" type="number" min="1" max="9999" step="1" value="0001" required disabled />
-                        </div>
-                      </div>
-                      <div class="audio-export-actions">
-                        <button id="btnDownloadSplitFiles" class="btn" type="button">
-                          <i class="ti ti-files me-1" aria-hidden="true"></i>
-                          Losse MP3's downloaden
-                        </button>
-                        <button id="btnDownloadSplitZip" class="btn" type="button">
-                          <i class="ti ti-file-zip me-1" aria-hidden="true"></i>
-                          ZIP downloaden
-                        </button>
+                <div class="col-12">
+                  <div class="audio-download-options">
+                    <div class="audio-filename-option">
+                      <label class="form-check audio-option-check">
+                        <input id="chkUseCustomDownloadFilename" class="form-check-input" type="checkbox" />
+                        <span class="form-check-label">Eigen bestandsnaam</span>
+                      </label>
+                      <input id="customDownloadFilename" class="form-control" type="text" aria-label="Bestandsnaam voor MP3-download" placeholder="Bijvoorbeeld: mijn-audio.mp3" disabled />
+                    </div>
+                    <div class="audio-numbering-option">
+                      <label class="form-check audio-option-check">
+                        <input id="chkIndexFilenames" class="form-check-input" type="checkbox" />
+                        <span class="form-check-label">Bestanden nummeren <span class="text-secondary">(0001_, 0002_, 0003_)</span></span>
+                      </label>
+                      <div class="d-flex align-items-center gap-2">
+                        <label for="downloadStartNumber">Startnummer</label>
+                        <input id="downloadStartNumber" class="form-control form-control-sm w-auto" type="number" min="1" max="9999" step="1" value="0001" required disabled />
                       </div>
                     </div>
+                    <div class="audio-export-actions">
+                      <button id="btnDownloadSplitFiles" class="btn" type="button">
+                        <i class="ti ti-files me-1" aria-hidden="true"></i>
+                        Losse MP3's downloaden
+                      </button>
+                      <button id="btnDownloadSplitZip" class="btn" type="button">
+                        <i class="ti ti-file-zip me-1" aria-hidden="true"></i>
+                        ZIP downloaden
+                      </button>
+                    </div>
                   </div>
-                <?php endif; ?>
+                </div>
 
-                <?php if ($isDeveloper): ?>
-                  <div id="logPanel" class="col-12" hidden>
-                    <div class="card bg-dark-lt">
-                      <div class="card-header py-2">
-                        <h3 class="card-title">
-                          <i class="ti ti-terminal-2 me-2"></i>
-                          Logboek
-                        </h3>
-                        <div class="card-actions">
-                          <button id="btnCopyLog" class="btn btn-sm" type="button">
-                            <i class="ti ti-copy me-1"></i>
-                            <span id="btnCopyLogLabel">Kopiëren</span>
-                          </button>
-                          <button id="btnClearLog" class="btn btn-sm" type="button">
-                            <i class="ti ti-trash me-1"></i>
-                            Wissen
-                          </button>
-                        </div>
-                      </div>
-                      <div class="card-body p-0">
-                        <pre id="log" class="audio-log" aria-live="polite"></pre>
+                <div id="logPanel" class="col-12" hidden>
+                  <div class="card bg-dark-lt">
+                    <div class="card-header py-2">
+                      <h3 class="card-title">
+                        <i class="ti ti-terminal-2 me-2"></i>
+                        Logboek
+                      </h3>
+                      <div class="card-actions">
+                        <button id="btnCopyLog" class="btn btn-sm" type="button">
+                          <i class="ti ti-copy me-1"></i>
+                          <span id="btnCopyLogLabel">Kopiëren</span>
+                        </button>
+                        <button id="btnClearLog" class="btn btn-sm" type="button">
+                          <i class="ti ti-trash me-1"></i>
+                          Wissen
+                        </button>
                       </div>
                     </div>
+                    <div class="card-body p-0">
+                      <pre id="log" class="audio-log" aria-live="polite"></pre>
+                    </div>
                   </div>
-                <?php endif; ?>
+                </div>
 
               </div>
             </div>

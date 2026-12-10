@@ -99,7 +99,7 @@ function add_voice_save_config(array $config): void
         throw new RuntimeException('Het ElevenLabs-configuratiebestand is niet schrijfbaar.');
     }
 
-    $backupPath = $configPath . '.backup-' . date('Ymd-His');
+    $backupPath = $configPath . '.backup-' . date('Ymd-His') . '-' . bin2hex(random_bytes(4));
     if (!copy($configPath, $backupPath)) {
         throw new RuntimeException('De reservekopie van de configuratie kon niet worden gemaakt.');
     }
@@ -126,6 +126,9 @@ function add_voice_save_config(array $config): void
         if (!rename($temporaryPath, $configPath)) {
             throw new RuntimeException('De nieuwe configuratie kon niet worden geactiveerd.');
         }
+        if (function_exists('opcache_invalidate')) {
+            opcache_invalidate($configPath, true);
+        }
     } finally {
         if (is_file($temporaryPath)) {
             unlink($temporaryPath);
@@ -133,127 +136,155 @@ function add_voice_save_config(array $config): void
     }
 }
 
-$values = [
+function add_voice_update(array $config, array $values, ?string $editSlug, bool $makeDefault): array
+{
+    $voices = $config['voices'];
+    $slug = $values['slug'];
+    $previous = $editSlug === null ? [] : ($voices[$editSlug] ?? null);
+    if (!is_array($previous)) {
+        throw new RuntimeException('De geselecteerde stem bestaat niet meer.');
+    }
+    if ($slug !== $editSlug && !preg_match('/^[a-z0-9][a-z0-9_-]{1,49}$/', $slug)) {
+        throw new RuntimeException('De sleutel moet 2 tot 50 kleine letters, cijfers, streepjes of liggende streepjes bevatten.');
+    }
+    if ($values['name'] === '') {
+        throw new RuntimeException('Naam is verplicht.');
+    }
+    if (!preg_match('/^[A-Za-z0-9_-]{10,100}$/', $values['voice_id'])) {
+        throw new RuntimeException('Het ElevenLabs-stem-ID is ongeldig.');
+    }
+    if ($values['language'] === '') {
+        throw new RuntimeException('Taal is verplicht.');
+    }
+    if ($values['voice_link'] !== '' && !filter_var($values['voice_link'], FILTER_VALIDATE_URL)) {
+        throw new RuntimeException('De ElevenLabs-link is ongeldig.');
+    }
+    if ($slug !== $editSlug && array_key_exists($slug, $voices)) {
+        throw new RuntimeException('Deze sleutel bestaat al.');
+    }
+    foreach ($voices as $key => $voice) {
+        if ((string)$key !== $editSlug && is_array($voice) && ($voice['voice_id'] ?? '') === $values['voice_id']) {
+            throw new RuntimeException('Dit stem-ID bestaat al.');
+        }
+    }
+
+    $voice = $previous;
+    $voice['name'] = $values['name'];
+    $voice['voice_id'] = $values['voice_id'];
+    $voice['language'] = $values['language'];
+    if ($values['voice_link'] === '') {
+        unset($voice['voice_link']);
+    } else {
+        $voice['voice_link'] = $values['voice_link'];
+    }
+
+    if ($editSlug !== null && $editSlug !== $slug) {
+        $voices = array_combine(
+            array_map(static fn ($key) => (string)$key === $editSlug ? $slug : $key, array_keys($voices)),
+            array_values($voices)
+        );
+    }
+    $voices[$slug] = $voice;
+    $config['voices'] = $voices;
+    $wasDefault = !empty($previous['voice_id']) && ($config['default_voice_id'] ?? '') === $previous['voice_id'];
+    if ($makeDefault || $wasDefault) {
+        $config['default_voice_id'] = $values['voice_id'];
+    }
+
+    return $config;
+}
+
+function add_voice_delete(array $config, string $slug): array
+{
+    $voice = $config['voices'][$slug] ?? null;
+    if (!is_array($voice)) {
+        throw new RuntimeException('De geselecteerde stem bestaat niet meer.');
+    }
+
+    unset($config['voices'][$slug]);
+    if (!empty($voice['voice_id']) && ($config['default_voice_id'] ?? '') === $voice['voice_id']) {
+        $firstRemainingVoice = reset($config['voices']);
+        $config['default_voice_id'] = (string)($firstRemainingVoice['voice_id'] ?? '');
+    }
+
+    return $config;
+}
+
+$initialValues = [
     'slug' => '',
     'name' => '',
     'voice_id' => '',
     'language' => 'Nederlands',
     'voice_link' => '',
 ];
+$values = $initialValues;
+$config = ['voices' => []];
+$editSlug = null;
+$makeDefault = false;
 $error = '';
 $success = '';
-
-try {
-    $config = add_voice_load_config();
-} catch (Throwable $exception) {
-    $config = ['voices' => []];
-    $error = $exception->getMessage();
+$lock = null;
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+if ($isPost && !hash_equals((string)$_SESSION['add_voice_csrf'], (string)($_POST['csrf'] ?? ''))) {
+    $error = 'Het formulier is verlopen. Vernieuw de pagina en probeer opnieuw.';
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
-    $action = (string)($_POST['action'] ?? 'add');
-    $csrf = (string)($_POST['csrf'] ?? '');
-
-    if (!hash_equals((string)$_SESSION['add_voice_csrf'], $csrf)) {
-        $error = 'Het formulier is verlopen. Vernieuw de pagina en probeer opnieuw.';
-    } elseif ($action === 'delete') {
-        $deleteSlug = (string)($_POST['slug'] ?? '');
-        if (!array_key_exists($deleteSlug, $config['voices'])) {
-            $error = 'De geselecteerde stem bestaat niet meer.';
-        } else {
-            $deletedVoice = $config['voices'][$deleteSlug];
-            $deletedVoiceId = is_array($deletedVoice)
-                ? (string)($deletedVoice['voice_id'] ?? '')
-                : '';
-            $deletedVoiceName = is_array($deletedVoice)
-                ? trim((string)($deletedVoice['name'] ?? $deleteSlug))
-                : $deleteSlug;
-
-            unset($config['voices'][$deleteSlug]);
-
-            if (
-                $deletedVoiceId !== ''
-                && hash_equals((string)($config['default_voice_id'] ?? ''), $deletedVoiceId)
-            ) {
-                $firstRemainingVoice = reset($config['voices']);
-                $config['default_voice_id'] = is_array($firstRemainingVoice)
-                    ? (string)($firstRemainingVoice['voice_id'] ?? '')
-                    : '';
-            }
-
-            try {
-                add_voice_save_config($config);
-                $success = 'De stem ' . $deletedVoiceName . ' is verwijderd.';
-                $config = add_voice_load_config();
-            } catch (Throwable $exception) {
-                $error = $exception->getMessage();
-            }
+try {
+    if ($isPost && $error === '') {
+        // Keep the read and write together, even though saving replaces the config file.
+        $lock = @fopen(add_voice_config_path() . '.lock', 'c');
+        if ($lock === false || !flock($lock, LOCK_EX)) {
+            throw new RuntimeException('De stemmen konden niet worden vergrendeld voor deze wijziging.');
         }
-    } elseif ($action !== 'add') {
-        $error = 'Onbekende actie.';
     }
 
-    if ($action === 'add' && $error === '') {
-        $values = [
-            'slug' => strtolower(trim((string)($_POST['slug'] ?? ''))),
-            'name' => trim((string)($_POST['name'] ?? '')),
-            'voice_id' => trim((string)($_POST['voice_id'] ?? '')),
-            'language' => trim((string)($_POST['language'] ?? '')),
-            'voice_link' => trim((string)($_POST['voice_link'] ?? '')),
-        ];
-        $makeDefault = isset($_POST['make_default']);
-
-        if (!preg_match('/^[a-z0-9][a-z0-9_-]{1,49}$/', $values['slug'])) {
-            $error = 'De sleutel moet 2 tot 50 kleine letters, cijfers, streepjes of liggende streepjes bevatten.';
-        } elseif ($values['name'] === '') {
-            $error = 'Naam is verplicht.';
-        } elseif (!preg_match('/^[A-Za-z0-9_-]{10,100}$/', $values['voice_id'])) {
-            $error = 'Het ElevenLabs-stem-ID is ongeldig.';
-        } elseif ($values['language'] === '') {
-            $error = 'Taal is verplicht.';
-        } elseif ($values['voice_link'] !== '' && filter_var($values['voice_link'], FILTER_VALIDATE_URL) === false) {
-            $error = 'De ElevenLabs-link is ongeldig.';
-        } elseif (isset($config['voices'][$values['slug']])) {
-            $error = 'Deze sleutel bestaat al.';
+    $config = add_voice_load_config();
+    if ($isPost && $error === '') {
+        $action = (string)($_POST['action'] ?? 'add');
+        if ($action === 'delete') {
+            $slug = (string)($_POST['slug'] ?? '');
+            $updatedConfig = add_voice_delete($config, $slug);
+            $name = (string)($config['voices'][$slug]['name'] ?? $slug);
+            $message = 'De stem ' . $name . ' is verwijderd.';
+        } elseif ($action === 'add' || $action === 'edit') {
+            $editSlug = $action === 'edit' ? (string)($_POST['original_slug'] ?? '') : null;
+            foreach (array_keys($values) as $field) {
+                $values[$field] = trim((string)($_POST[$field] ?? ''));
+            }
+            if ($values['slug'] !== $editSlug) {
+                $values['slug'] = strtolower($values['slug']);
+            }
+            $makeDefault = isset($_POST['make_default']);
+            $updatedConfig = add_voice_update($config, $values, $editSlug, $makeDefault);
+            $message = $action === 'edit' ? 'De stem is aangepast.' : 'De stem is toegevoegd.';
         } else {
-            foreach ($config['voices'] as $voice) {
-                if (is_array($voice) && hash_equals((string)($voice['voice_id'] ?? ''), $values['voice_id'])) {
-                    $error = 'Dit stem-ID bestaat al.';
-                    break;
-                }
-            }
+            throw new RuntimeException('Onbekende actie.');
         }
 
-        if ($error === '') {
-            $voice = [
-                'name' => $values['name'],
-                'voice_id' => $values['voice_id'],
-                'language' => $values['language'],
-            ];
-            if ($values['voice_link'] !== '') {
-                $voice['voice_link'] = $values['voice_link'];
-            }
-
-            $config['voices'][$values['slug']] = $voice;
-            if ($makeDefault) {
-                $config['default_voice_id'] = $values['voice_id'];
-            }
-
-            try {
-                add_voice_save_config($config);
-                $success = 'De stem is toegevoegd aan de ElevenLabs-configuratie.';
-                $values = [
-                    'slug' => '',
-                    'name' => '',
-                    'voice_id' => '',
-                    'language' => 'Nederlands',
-                    'voice_link' => '',
-                ];
-                $config = add_voice_load_config();
-            } catch (Throwable $exception) {
-                $error = $exception->getMessage();
-            }
+        add_voice_save_config($updatedConfig);
+        $config = $updatedConfig;
+        $success = $message;
+        $editSlug = null;
+        $values = $initialValues;
+        $makeDefault = false;
+    } elseif (!$isPost && isset($_GET['edit']) && is_string($_GET['edit'])) {
+        $selectedSlug = $_GET['edit'];
+        $voice = $config['voices'][$selectedSlug] ?? null;
+        if (!is_array($voice)) {
+            throw new RuntimeException('De geselecteerde stem bestaat niet meer.');
         }
+        $editSlug = $selectedSlug;
+        foreach (array_keys($values) as $field) {
+            $values[$field] = (string)($voice[$field] ?? $values[$field]);
+        }
+        $values['slug'] = $editSlug;
+        $makeDefault = $values['voice_id'] !== '' && ($config['default_voice_id'] ?? '') === $values['voice_id'];
+    }
+} catch (Throwable $exception) {
+    $error = $exception->getMessage();
+} finally {
+    if (is_resource($lock)) {
+        fclose($lock);
     }
 }
 ?>
@@ -262,7 +293,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Stem toevoegen - Sound Creator</title>
+  <title>Stemmen beheren - Sound Creator</title>
   <link rel="stylesheet" href="./tabler/core/dist/css/tabler.min.css" />
   <link rel="stylesheet" href="./tabler/icons-webfont/dist/tabler-icons.min.css" />
   <link rel="stylesheet" href="./elevenlabs-howler.css?v=<?= (int)filemtime(__DIR__ . '/elevenlabs-howler.css') ?>" />
@@ -275,7 +306,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
           <span class="avatar avatar-sm bg-primary-lt me-2">
             <i class="ti ti-microphone"></i>
           </span>
-          Stem toevoegen
+          Stemmen beheren
         </div>
         <div class="ms-auto">
           <a class="btn btn-primary" href="./index.php">
@@ -291,10 +322,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
         <main class="container-xl">
           <div class="card audio-card">
             <div class="card-header">
-              <h1 class="card-title">Nieuwe ElevenLabs-stem</h1>
+              <h1 class="card-title"><?= $editSlug === null ? 'Nieuwe ElevenLabs-stem' : 'ElevenLabs-stem aanpassen' ?></h1>
             </div>
-            <form method="post" autocomplete="off">
-              <input type="hidden" name="action" value="add" />
+            <form method="post" action="./add_voice.php" autocomplete="off">
+              <input type="hidden" name="action" value="<?= $editSlug === null ? 'add' : 'edit' ?>" />
+              <?php if ($editSlug !== null): ?>
+                <input type="hidden" name="original_slug" value="<?= add_voice_escape($editSlug) ?>" />
+              <?php endif; ?>
               <input type="hidden" name="csrf" value="<?= add_voice_escape((string)$_SESSION['add_voice_csrf']) ?>" />
               <div class="card-body">
                 <?php if ($error !== ''): ?>
@@ -328,13 +362,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
                   </div>
                   <div class="col-12">
                     <label class="form-check">
-                      <input class="form-check-input" type="checkbox" name="make_default" value="1" />
+                      <input class="form-check-input" type="checkbox" name="make_default" value="1" <?= $makeDefault ? 'checked' : '' ?> />
                       <span class="form-check-label">Deze stem als standaardstem instellen</span>
                     </label>
                   </div>
                 </div>
               </div>
               <div class="card-footer text-end">
+                <?php if ($editSlug !== null): ?>
+                  <a class="btn" href="./add_voice.php">Annuleren</a>
+                <?php endif; ?>
                 <button class="btn btn-primary" type="submit">
                   <i class="ti ti-device-floppy me-1"></i>
                   Stem opslaan
@@ -367,15 +404,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $error === '') {
                         <td><?= add_voice_escape((string)($voice['language'] ?? '')) ?></td>
                         <td><code><?= add_voice_escape((string)($voice['voice_id'] ?? '')) ?></code></td>
                         <td>
-                          <form method="post" onsubmit="return confirm('Weet u zeker dat u deze stem wilt verwijderen?');">
-                            <input type="hidden" name="action" value="delete" />
-                            <input type="hidden" name="csrf" value="<?= add_voice_escape((string)$_SESSION['add_voice_csrf']) ?>" />
-                            <input type="hidden" name="slug" value="<?= add_voice_escape((string)$slug) ?>" />
-                            <button class="btn btn-sm btn-outline-danger" type="submit">
-                              <i class="ti ti-trash me-1"></i>
-                              Verwijderen
-                            </button>
-                          </form>
+                          <div class="d-flex gap-2">
+                            <a class="btn btn-sm" href="./add_voice.php?edit=<?= rawurlencode((string)$slug) ?>">
+                              <i class="ti ti-pencil me-1"></i>
+                              Aanpassen
+                            </a>
+                            <form method="post" action="./add_voice.php" onsubmit="return confirm('Weet u zeker dat u deze stem wilt verwijderen?');">
+                              <input type="hidden" name="action" value="delete" />
+                              <input type="hidden" name="csrf" value="<?= add_voice_escape((string)$_SESSION['add_voice_csrf']) ?>" />
+                              <input type="hidden" name="slug" value="<?= add_voice_escape((string)$slug) ?>" />
+                              <button class="btn btn-sm btn-outline-danger" type="submit">
+                                <i class="ti ti-trash me-1"></i>
+                                Verwijderen
+                              </button>
+                            </form>
+                          </div>
                         </td>
                       </tr>
                     <?php endif; ?>

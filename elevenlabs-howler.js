@@ -330,15 +330,13 @@
     refreshVoiceInfoButton();
   }
 
-  function applySavedVoiceSelection() {
+  function applySavedVoiceSelection(defaultVoiceId = "") {
     if (!els.voiceId) return;
     const options = Array.from(els.voiceId.options);
     if (!options.length) return;
-    if (savedVoiceIdPref && options.some((opt) => opt.value === savedVoiceIdPref)) {
-      els.voiceId.value = savedVoiceIdPref;
-    } else {
-      els.voiceId.selectedIndex = 0;
-    }
+    const saved = options.find((option) => option.value === savedVoiceIdPref);
+    const configuredDefault = options.find((option) => option.value === defaultVoiceId);
+    els.voiceId.value = (saved || configuredDefault || options[0]).value;
     refreshVoiceInfoButton();
   }
 
@@ -414,7 +412,7 @@
       }
       const rows = (body?.voices || []).filter((r) => (r?.voice_id || "").trim());
       setVoiceOptions(rows);
-      applySavedVoiceSelection();
+      applySavedVoiceSelection(body?.default_voice_id);
       persistVoiceId();
       log(`${rows.length} stemmen geladen uit de lokale configuratie.`);
     } catch (e) {

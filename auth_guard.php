@@ -90,17 +90,3 @@ function audiocreator_require_json_auth(): void
     echo json_encode(['ok' => false, 'error' => 'Aanmelding vereist.'], JSON_UNESCAPED_SLASHES);
     exit;
 }
-
-function audiocreator_require_json_developer(): void
-{
-    audiocreator_require_json_auth();
-    if (audiocreator_is_developer()) {
-        return;
-    }
-
-    http_response_code(403);
-    header('Content-Type: application/json; charset=utf-8');
-    header('Cache-Control: no-store');
-    echo json_encode(['ok' => false, 'error' => 'Ontwikkelaarstoegang vereist.'], JSON_UNESCAPED_SLASHES);
-    exit;
-}
