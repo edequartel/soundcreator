@@ -30,9 +30,9 @@
     voiceId: $("voiceId"),
     text: $("text"),
     modelId: $("modelId"),
+    modelListStatus: $("modelListStatus"),
     outputFormat: $("outputFormat"),
     mergeGapMs: $("mergeGapMs"),
-    chkRememberModel: $("chkRememberModel"),
     btnVoiceInfo: $("btnVoiceInfo"),
     voiceInfoName: $("voiceInfoName"),
     voiceInfoLanguage: $("voiceInfoLanguage"),
@@ -72,6 +72,7 @@
   let sb = null;
   let sbConfig = null;
   let savedVoiceIdPref = "";
+  let preferredModelId = "";
   let preparedMergedSources = [];
   const voiceInfoById = new Map();
   const FIXED_OUTPUT_FORMAT = "mp3_44100_128";
@@ -89,10 +90,9 @@
   let publicMergedObjectUrl = null;
   let localFfmpegPromise = null;
   const STORAGE = Object.freeze({
-    rememberModel: "elevenlabs.remember.modelId",
     voiceId: "elevenlabs.voiceId",
     voiceName: "elevenlabs.voiceName",
-    modelId: "elevenlabs.modelId",
+    preferredModelId: "elevenlabs.preferredModelId",
     mergeGapMs: "mixedmerge.gapMs",
   });
 
@@ -424,13 +424,44 @@
     }
   }
 
-  function isRememberModelEnabled() {
-    if (!els.chkRememberModel) return false;
-    return !!els.chkRememberModel.checked;
+  async function loadModelOptions() {
+    const select = els.modelId;
+    if (!select) return;
+    try {
+      const res = await fetch(`${LOCAL_ELEVENLABS_API_URL}?action=models`, {
+        headers: { "Accept": "application/json" },
+        cache: "no-store",
+      });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const { models } = await res.json();
+      if (!models.length) throw new Error("Geen tekst-naar-spraakmodellen ontvangen.");
+
+      const available = new Map(models.map(({ id, name }) => [id, name]));
+      const options = [];
+      for (const option of select.options) {
+        if (available.delete(option.value)) options.push(option);
+      }
+      for (const [id, name] of available) {
+        options.push(new Option(name, id));
+      }
+      select.replaceChildren(...options);
+      applyModelPreference();
+    } catch (e) {
+      if (els.modelListStatus) {
+        els.modelListStatus.textContent = "De actuele lijst is niet beschikbaar. Je ziet de standaardlijst.";
+      }
+      log(`ElevenLabs-modellen ophalen mislukt: ${e?.message || e}`);
+    }
   }
 
-  function persistRememberFlags() {
-    if (els.chkRememberModel) storageSet(STORAGE.rememberModel, isRememberModelEnabled() ? "1" : "0");
+  function applyModelPreference() {
+    if (!els.modelId) return;
+    const options = Array.from(els.modelId.options);
+    els.modelId.value = options.find((option) => option.value === preferredModelId)?.value || options[0].value;
+  }
+
+  function getSelectedModelId() {
+    return els.modelId?.value || "eleven_v3";
   }
 
   function persistVoiceId(valueRaw) {
@@ -448,19 +479,6 @@
     else storageDel(STORAGE.voiceName);
   }
 
-  function persistModelId(valueRaw) {
-    if (!els.modelId) return;
-    const value = (valueRaw ?? els.modelId.value ?? "").trim();
-
-    if (!isRememberModelEnabled()) {
-      storageDel(STORAGE.modelId);
-      return;
-    }
-
-    if (!value) storageDel(STORAGE.modelId);
-    else storageSet(STORAGE.modelId, value);
-  }
-
   function persistMergeGapMs(valueRaw) {
     if (!els.mergeGapMs) return;
     const raw = (valueRaw ?? els.mergeGapMs.value ?? "").trim();
@@ -471,18 +489,9 @@
   }
 
   function loadPrefs() {
-    const rememberModel = storageGet(STORAGE.rememberModel);
-
-    if (els.chkRememberModel) {
-      els.chkRememberModel.checked = rememberModel == null ? true : rememberModel === "1";
-    }
-
     savedVoiceIdPref = (storageGet(STORAGE.voiceId) || "").trim();
-
-    if (isRememberModelEnabled()) {
-      const savedModelId = storageGet(STORAGE.modelId);
-      if (savedModelId && els.modelId) els.modelId.value = savedModelId;
-    }
+    preferredModelId = storageGet(STORAGE.preferredModelId) || "";
+    applyModelPreference();
 
     const savedMergeGapMs = storageGet(STORAGE.mergeGapMs);
     if (els.mergeGapMs) {
@@ -666,43 +675,11 @@
     return `${BRAILLE_AUDIO_BASE_URL}${p.startsWith("/") ? p : `/${p}`}`;
   }
 
-  // IMPORTANT:
-  // - eleven_v3 rejects legacy "stability" values like 0.6 and expects ttd_stability in {0.0, 0.5, 1.0}.
-  // - For non-v3 models, stability/similarity_boost are fine.
-  function buildBody(text, modelIdRaw) {
-    const modelId = (modelIdRaw || "").trim();
-
-    // Minimal baseline
-    const body = { text };
-
-    if (modelId) body.model_id = modelId;
-
-    // Voice settings per model
-    if (modelId === "eleven_v3") {
-      // Allowed: 0.0, 0.5, 1.0
-      body.voice_settings = {
-        ttd_stability: 0.5, // Natural
-      };
-      // Note: do NOT send "stability" or "similarity_boost" here for v3.
-    } else {
-      body.voice_settings = {
-        stability: 0.6,
-        similarity_boost: 0.8,
-      };
-    }
-
-    return body;
-  }
-
   async function synthesizeTextToMp3BlobViaTtsProxy({ voiceId, text, modelId, outputFormat }) {
-    const body = buildBody(text, modelId);
-    const payload = {
-      text,
-      voiceId,
-      modelId: typeof body.model_id === "string" ? body.model_id : "",
-      outputFormat,
-      voice_settings: body.voice_settings,
-    };
+    const payload = { text, voiceId, modelId, outputFormat };
+    if (modelId === "eleven_v3") {
+      payload.voice_settings = { ttd_stability: 0.5 };
+    }
 
     const res = requiresAuth ? await fetchWithJwtRetry("tts-proxy", {
       method: "POST",
@@ -1199,12 +1176,10 @@
   async function onDownloadSplitFiles() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
-    const modelId = "eleven_v3";
+    const modelId = getSelectedModelId();
     const outputFormat = FIXED_OUTPUT_FORMAT;
 
-    persistRememberFlags();
     persistVoiceId(voiceId);
-    persistModelId(modelId);
 
     if (!voiceId || !text) {
       log("Verplichte velden ontbreken voor de gesplitste download: stem en tekst zijn verplicht.");
@@ -1241,12 +1216,10 @@
   async function onDownloadSplitZip() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
-    const modelId = "eleven_v3";
+    const modelId = getSelectedModelId();
     const outputFormat = FIXED_OUTPUT_FORMAT;
 
-    persistRememberFlags();
     persistVoiceId(voiceId);
-    persistModelId(modelId);
 
     if (!voiceId || !text) {
       log("Verplichte velden ontbreken voor het ZIP-bestand: stem en tekst zijn verplicht.");
@@ -1290,12 +1263,10 @@
   async function onPlay() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
-    const modelId = "eleven_v3";
+    const modelId = getSelectedModelId();
     const outputFormat = FIXED_OUTPUT_FORMAT;
 
-    persistRememberFlags();
     persistVoiceId(voiceId);
-    persistModelId(modelId);
     clearLastAudio();
 
     if (!voiceId || !text) {
@@ -1614,7 +1585,7 @@
   async function onMakePartsMergedJwt() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
-    const modelId = "eleven_v3";
+    const modelId = getSelectedModelId();
     const outputFormat = FIXED_OUTPUT_FORMAT;
     if (!voiceId || !text) {
       log("Verplichte velden ontbreken voor JWT-fragmenten: stem en tekst.");
@@ -1732,12 +1703,10 @@
   async function onProduceLocalTts() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
-    const modelId = "eleven_v3";
+    const modelId = getSelectedModelId();
     const outputFormat = FIXED_OUTPUT_FORMAT;
 
-    persistRememberFlags();
     persistVoiceId(voiceId);
-    persistModelId(modelId);
 
     if (!voiceId || !text) {
       log("Verplichte velden ontbreken: stem en tekst zijn verplicht.");
@@ -1790,13 +1759,11 @@
     persistVoiceId();
     refreshVoiceInfoButton();
   });
-  els.modelId?.addEventListener("change", () => persistModelId());
-  els.mergeGapMs?.addEventListener("change", () => persistMergeGapMs());
-
-  els.chkRememberModel?.addEventListener("change", () => {
-    persistRememberFlags();
-    persistModelId();
+  els.modelId?.addEventListener("change", () => {
+    preferredModelId = els.modelId.value;
+    storageSet(STORAGE.preferredModelId, preferredModelId);
   });
+  els.mergeGapMs?.addEventListener("change", () => persistMergeGapMs());
 
   // Init
   if (els.btnStop) els.btnStop.disabled = true;
@@ -1819,7 +1786,7 @@
         });
         await refreshAuthUI();
       } else {
-        await loadVoicesFromLocalConfig();
+        await Promise.all([loadVoicesFromLocalConfig(), loadModelOptions()]);
       }
     } catch (e) {
       const err = e?.message || String(e);

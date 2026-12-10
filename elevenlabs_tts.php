@@ -124,18 +124,20 @@ function request_json(): array
     return $data;
 }
 
-function elevenlabs_request(string $url, array $headers, string $body): array
+function elevenlabs_request(string $url, array $headers, ?string $body = null): array
 {
+    $timeout = $body === null ? 8 : 60;
     if (function_exists('curl_init')) {
         $ch = curl_init($url);
         curl_setopt_array($ch, [
-            CURLOPT_POST => true,
             CURLOPT_HTTPHEADER => $headers,
-            CURLOPT_POSTFIELDS => $body,
             CURLOPT_RETURNTRANSFER => true,
             CURLOPT_HEADER => true,
-            CURLOPT_TIMEOUT => 60,
+            CURLOPT_TIMEOUT => $timeout,
         ]);
+        if ($body !== null) {
+            curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
+        }
         $response = curl_exec($ch);
         if ($response === false) {
             $error = curl_error($ch);
@@ -149,15 +151,16 @@ function elevenlabs_request(string $url, array $headers, string $body): array
         ];
     }
 
-    $context = stream_context_create([
-        'http' => [
-            'method' => 'POST',
-            'header' => implode("\r\n", $headers),
-            'content' => $body,
-            'timeout' => 60,
-            'ignore_errors' => true,
-        ],
-    ]);
+    $options = [
+        'method' => $body === null ? 'GET' : 'POST',
+        'header' => implode("\r\n", $headers),
+        'timeout' => $timeout,
+        'ignore_errors' => true,
+    ];
+    if ($body !== null) {
+        $options['content'] = $body;
+    }
+    $context = stream_context_create(['http' => $options]);
     $response = file_get_contents($url, false, $context);
     $status = 0;
     foreach (($http_response_header ?? []) as $header) {
@@ -181,6 +184,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'voices'
     ]);
 }
 
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'models') {
+    session_write_close();
+    $response = elevenlabs_request('https://api.elevenlabs.io/v1/models', [
+        'Accept: application/json',
+        'xi-api-key: ' . require_api_key($config),
+    ]);
+    $catalog = json_decode($response['body'], true);
+    if ($response['status'] !== 200 || !is_array($catalog) || !array_is_list($catalog)) {
+        json_response(['error' => 'De ElevenLabs-modellen konden niet worden opgehaald.'], 502);
+    }
+
+    $models = [];
+    foreach ($catalog as $model) {
+        if (($model['can_do_text_to_speech'] ?? false) !== true || empty($model['model_id'])) {
+            continue;
+        }
+        $models[] = [
+            'id' => $model['model_id'],
+            'name' => ($model['name'] ?? '') ?: $model['model_id'],
+        ];
+    }
+    json_response(['models' => $models]);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_response(['error' => 'Gebruik POST voor tekst-naar-spraak.'], 405);
 }
@@ -189,7 +216,7 @@ $apiKey = require_api_key($config);
 $payload = request_json();
 $text = trim((string)($payload['text'] ?? ''));
 $voiceId = trim((string)($payload['voiceId'] ?? $payload['voice_id'] ?? $config['default_voice_id'] ?? ''));
-$modelId = trim((string)($payload['modelId'] ?? $payload['model_id'] ?? 'eleven_v3'));
+$modelId = trim((string)($payload['modelId'] ?? $payload['model_id'] ?? '')) ?: 'eleven_v4';
 $outputFormat = trim((string)($payload['outputFormat'] ?? $payload['output_format'] ?? 'mp3_44100_128'));
 
 if ($text === '') {
