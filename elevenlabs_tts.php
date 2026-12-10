@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/auth_guard.php';
+require __DIR__ . '/config.php';
 
 audiocreator_require_json_auth();
 
@@ -175,6 +176,12 @@ function elevenlabs_request(string $url, array $headers, ?string $body = null): 
     ];
 }
 
+$isDeveloper = audiocreator_is_developer();
+$getModels = $_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'models';
+if ($getModels && !$isDeveloper) {
+    json_response(['error' => 'Ontwikkelaarstoegang vereist.'], 403);
+}
+
 $config = load_config();
 
 if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'voices') {
@@ -184,7 +191,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'voices'
     ]);
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'GET' && ($_GET['action'] ?? '') === 'models') {
+if ($getModels) {
     session_write_close();
     $response = elevenlabs_request('https://api.elevenlabs.io/v1/models', [
         'Accept: application/json',
@@ -216,7 +223,10 @@ $apiKey = require_api_key($config);
 $payload = request_json();
 $text = trim((string)($payload['text'] ?? ''));
 $voiceId = trim((string)($payload['voiceId'] ?? $payload['voice_id'] ?? $config['default_voice_id'] ?? ''));
-$modelId = trim((string)($payload['modelId'] ?? $payload['model_id'] ?? '')) ?: 'eleven_v4';
+$modelId = DEFAULT_ELEVENLABS_MODEL_ID;
+if ($isDeveloper) {
+    $modelId = trim((string)($payload['modelId'] ?? $payload['model_id'] ?? '')) ?: $modelId;
+}
 $outputFormat = trim((string)($payload['outputFormat'] ?? $payload['output_format'] ?? 'mp3_44100_128'));
 
 if ($text === '') {

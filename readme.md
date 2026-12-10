@@ -5,7 +5,7 @@ online MP3-bestanden tot één downloadbaar MP3-bestand.
 
 ## Stappen
 
-1. Selecteer een stem en een ElevenLabs-model. Voor audiotags tussen vierkante haken is Eleven v4 de standaard.
+1. Selecteer een stem. Eleven v4 is het standaardmodel voor audiotags tussen vierkante haken.
 2. Stel de pauze tussen de fragmenten in.
 3. Voer tekst en eventueel audiolabels in.
 4. Klik op **Maken**.

@@ -459,7 +459,7 @@
   }
 
   function getSelectedModelId() {
-    return els.modelId?.value || "eleven_v3";
+    return els.modelId?.value || els.text?.dataset.defaultModelId || "eleven_v3";
   }
 
   function persistVoiceId(valueRaw) {

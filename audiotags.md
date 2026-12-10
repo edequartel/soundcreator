@@ -2,7 +2,7 @@
 
 Zet een aanwijzing tussen vierkante haken waar je de voordracht wilt veranderen. Probeer bijvoorbeeld `[fluistert] Achter de deur brandt nog licht.` Je kunt twee aanwijzingen combineren, zoals `[opgelucht] [lacht zacht]`.
 
-Kies **Eleven v4** voor audiotags. Eleven v4 Turbo en Eleven v3 ondersteunen ze ook.
+Sound Creator gebruikt standaard **Eleven v4** voor audiotags. Eleven v4 Turbo en Eleven v3 ondersteunen ze ook.
 
 De Nederlandse tags hieronder zijn om uit te proberen. ElevenLabs documenteert vooral Engelse voorbeelden. Het model kan een Nederlandse aanwijzing volgen, overslaan of hardop voorlezen. Het resultaat hangt af van de stem en de omringende tekst.
 

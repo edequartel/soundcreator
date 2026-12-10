@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/auth_guard.php';
+require __DIR__ . '/config.php';
 
 $loginError = '';
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
@@ -92,7 +93,7 @@ $isDeveloper = audiocreator_is_developer();
           <div class="card audio-card">
             <div class="card-body">
               <div class="row g-3">
-                <div class="col-12 col-lg-5">
+                <div class="col-12 <?= $isDeveloper ? 'col-lg-5' : 'col-md-8' ?>">
                   <label class="form-label" for="voiceId">Stem</label>
                   <div class="input-group">
                     <select id="voiceId" class="form-select">
@@ -111,20 +112,22 @@ $isDeveloper = audiocreator_is_developer();
                   </div>
                 </div>
 
-                <div class="col-12 col-lg-4">
-                  <label class="form-label" for="modelId">ElevenLabs-model</label>
-                  <select id="modelId" class="form-select" aria-describedby="modelListStatus">
-                    <option value="eleven_v4">Eleven v4 (aanbevolen voor audiotags)</option>
-                    <option value="eleven_v4_turbo">Eleven v4 Turbo (audiotags)</option>
-                    <option value="eleven_v3">Eleven v3 (audiotags)</option>
-                    <option value="eleven_multilingual_v2">Eleven Multilingual v2</option>
-                    <option value="eleven_flash_v2_5">Eleven Flash v2.5</option>
-                    <option value="eleven_turbo_v2_5">Eleven Turbo v2.5</option>
-                  </select>
-                  <div id="modelListStatus" class="form-hint" role="status"></div>
-                </div>
+                <?php if ($isDeveloper): ?>
+                  <div class="col-12 col-lg-4">
+                    <label class="form-label" for="modelId">ElevenLabs-model</label>
+                    <select id="modelId" class="form-select" aria-describedby="modelListStatus">
+                      <option value="<?= DEFAULT_ELEVENLABS_MODEL_ID ?>">Eleven v4 (aanbevolen voor audiotags)</option>
+                      <option value="eleven_v4_turbo">Eleven v4 Turbo (audiotags)</option>
+                      <option value="eleven_v3">Eleven v3 (audiotags)</option>
+                      <option value="eleven_multilingual_v2">Eleven Multilingual v2</option>
+                      <option value="eleven_flash_v2_5">Eleven Flash v2.5</option>
+                      <option value="eleven_turbo_v2_5">Eleven Turbo v2.5</option>
+                    </select>
+                    <div id="modelListStatus" class="form-hint" role="status"></div>
+                  </div>
+                <?php endif; ?>
 
-                <div class="col-12 col-lg-3">
+                <div class="col-12 <?= $isDeveloper ? 'col-lg-3' : 'col-md-4' ?>">
                   <label class="form-label" for="mergeGapMs">Pauze tussen fragmenten</label>
                   <div class="input-group">
                     <input id="mergeGapMs" class="form-control" type="number" min="0" max="5000" step="50" value="500" />
@@ -137,7 +140,7 @@ $isDeveloper = audiocreator_is_developer();
                     <label class="form-label" for="text">Tekst</label>
                     <a href="./instructions.php?gids=audiotags" target="_blank" rel="noopener">Audiotags en voorbeeldsprookje <span class="visually-hidden">(opent in een nieuw tabblad)</span></a>
                   </div>
-                  <textarea id="text" class="form-control audio-textarea" rows="8" placeholder="Typ de tekst die uitgesproken moet worden..."></textarea>
+                  <textarea id="text" class="form-control audio-textarea" rows="8" data-default-model-id="<?= DEFAULT_ELEVENLABS_MODEL_ID ?>" placeholder="Typ de tekst die uitgesproken moet worden..."></textarea>
                 </div>
 
                 <div class="col-12">
