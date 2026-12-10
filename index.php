@@ -124,7 +124,10 @@ $isDeveloper = audiocreator_is_developer();
                 <?php endif; ?>
 
                 <div class="col-12">
-                  <label class="form-label" for="text">Tekst</label>
+                  <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2">
+                    <label class="form-label" for="text">Tekst</label>
+                    <a href="./instructions.php?gids=audiotags" target="_blank" rel="noopener">Audiotags en voorbeeldsprookje <span class="visually-hidden">(opent in een nieuw tabblad)</span></a>
+                  </div>
                   <textarea id="text" class="form-control audio-textarea" rows="8" placeholder="Typ de tekst die uitgesproken moet worden..."></textarea>
                 </div>
 
@@ -176,8 +179,12 @@ $isDeveloper = audiocreator_is_developer();
                       <div class="audio-numbering-option">
                         <label class="form-check audio-option-check">
                           <input id="chkIndexFilenames" class="form-check-input" type="checkbox" />
-                          <span class="form-check-label">Bestanden nummeren <span class="text-secondary">(001, 002, 003)</span></span>
+                          <span class="form-check-label">Bestanden nummeren <span class="text-secondary">(0001_, 0002_, 0003_)</span></span>
                         </label>
+                        <div class="d-flex align-items-center gap-2">
+                          <label for="downloadStartNumber">Startnummer</label>
+                          <input id="downloadStartNumber" class="form-control form-control-sm w-auto" type="number" min="1" max="9999" step="1" value="0001" required disabled />
+                        </div>
                       </div>
                       <div class="audio-export-actions">
                         <button id="btnDownloadSplitFiles" class="btn" type="button">

@@ -8,9 +8,12 @@ if (!audiocreator_is_authenticated()) {
     exit;
 }
 
-$instructions = file_get_contents(__DIR__ . '/readme.md');
+$showAudioTags = ($_GET['gids'] ?? '') === 'audiotags';
+$pageTitle = $showAudioTags ? 'Audiotags' : 'Instructies';
+$instructionsFile = $showAudioTags ? 'audiotags.md' : 'readme.md';
+$instructions = file_get_contents(__DIR__ . '/' . $instructionsFile);
 if ($instructions === false) {
-    $instructions = 'De instructies konden niet worden geladen.';
+    $instructions = 'Deze pagina kon niet worden geladen.';
 }
 
 function render_inline_markdown(string $text): string
@@ -118,7 +121,7 @@ $instructionsHtml = render_markdown($instructions);
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>Instructies - Sound Creator</title>
+  <title><?= $pageTitle ?> - Sound Creator</title>
   <link rel="stylesheet" href="./tabler/core/dist/css/tabler.min.css" />
   <link rel="stylesheet" href="./tabler/icons-webfont/dist/tabler-icons.min.css" />
   <link rel="stylesheet" href="./elevenlabs-howler.css?v=<?= (int)filemtime(__DIR__ . '/elevenlabs-howler.css') ?>" />
@@ -131,7 +134,7 @@ $instructionsHtml = render_markdown($instructions);
           <span class="avatar avatar-sm bg-primary-lt me-2">
             <i class="ti ti-book-2"></i>
           </span>
-          Sound Creator-instructies
+          Sound Creator · <?= $pageTitle ?>
         </div>
         <div class="ms-auto">
           <a class="btn btn-primary" href="./index.php">
@@ -147,7 +150,12 @@ $instructionsHtml = render_markdown($instructions);
         <main class="container-xl">
           <div class="card instructions-card">
             <div class="card-body">
-              <article class="instructions-content"><?= $instructionsHtml ?></article>
+              <article class="instructions-content">
+                <?= $instructionsHtml ?>
+                <?php if ($showAudioTags): ?>
+                  <p><a href="https://elevenlabs.io/nl/blog/v3-audiotags">ElevenLabs-gids over audiotags</a></p>
+                <?php endif; ?>
+              </article>
             </div>
           </div>
         </main>

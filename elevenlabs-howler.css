@@ -47,7 +47,8 @@
   padding-top: 1.25rem;
 }
 
-.audio-filename-option {
+.audio-filename-option,
+.audio-numbering-option {
   display: grid;
   gap: 0.625rem;
 }
@@ -58,6 +59,10 @@
 
 .audio-numbering-option {
   align-self: start;
+}
+
+#downloadStartNumber {
+  max-width: 7rem;
 }
 
 .audio-export-actions {

@@ -52,6 +52,7 @@
     customDownloadFilename: $("customDownloadFilename"),
     chkUseCustomDownloadFilename: $("chkUseCustomDownloadFilename"),
     chkIndexFilenames: $("chkIndexFilenames"),
+    downloadStartNumber: $("downloadStartNumber"),
     btnRefreshCredits: $("btnRefreshCredits"),
     creditSummary: $("creditSummary"),
     creditUsed: $("creditUsed"),
@@ -987,9 +988,16 @@
     return `${textPart}.mp3`;
   }
 
-  function buildIndexedDownloadFilename(item, totalFiles) {
-    if (!els.chkIndexFilenames?.checked || totalFiles <= 1) return item.filename;
-    return `${String(item.index).padStart(3, "0")}-${item.filename}`;
+  function updateDownloadStartNumberState() {
+    if (!els.downloadStartNumber) return;
+    els.downloadStartNumber.disabled = !els.chkIndexFilenames?.checked;
+    els.downloadStartNumber.setCustomValidity("");
+  }
+
+  function buildIndexedDownloadFilename(item, startNumber) {
+    if (startNumber === null) return item.filename;
+    const number = startNumber + item.index - 1;
+    return `${String(number).padStart(4, "0")}_${item.filename}`;
   }
 
   async function sleep(ms) {
@@ -1146,6 +1154,23 @@
 
   async function buildSplitDownloads({ voiceId, text, modelId, outputFormat }) {
     const groups = parseHashSeparatedGroups(text);
+    const startInput = els.downloadStartNumber;
+    let startNumber = null;
+    if (startInput && els.chkIndexFilenames?.checked) {
+      startInput.setCustomValidity("");
+      if (!startInput.reportValidity()) return null;
+      startNumber = startInput.valueAsNumber;
+      const maxStartNumber = 10000 - groups.length;
+      if (startNumber > maxStartNumber) {
+        const message = maxStartNumber < 1
+          ? "Download maximaal 9999 bestanden tegelijk met nummering."
+          : `Kies voor ${groups.length} bestanden een startnummer van maximaal ${maxStartNumber}.`;
+        startInput.setCustomValidity(message);
+        startInput.reportValidity();
+        return null;
+      }
+    }
+
     log(`${groups.length} gesplitste download${groups.length === 1 ? "" : "s"} voorbereiden op basis van #-scheidingstekens.`);
 
     const readyDownloads = [];
@@ -1168,7 +1193,7 @@
     if (!completed) {
       throw new Error("Geen van de gesplitste downloads is gelukt.");
     }
-    return { groups, readyDownloads, completed };
+    return { groups, readyDownloads, completed, startNumber };
   }
 
   async function onDownloadSplitFiles() {
@@ -1190,9 +1215,11 @@
     setDownloadSplitFilesButtonBusy(true, "MP3-bestanden maken...");
     try {
       setStatus("Gesplitste downloads voorbereiden…");
-      const { groups, readyDownloads, completed } = await buildSplitDownloads({ voiceId, text, modelId, outputFormat });
+      const result = await buildSplitDownloads({ voiceId, text, modelId, outputFormat });
+      if (!result) return;
+      const { groups, readyDownloads, completed, startNumber } = result;
       for (const item of readyDownloads) {
-        const filename = buildIndexedDownloadFilename(item, readyDownloads.length);
+        const filename = buildIndexedDownloadFilename(item, startNumber);
         downloadBlobViaAnchor(item.blob, filename);
         log(`Download gestart [deel ${item.index}]: ${filename}`);
         await sleep(750);
@@ -1235,10 +1262,12 @@
     setDownloadSplitZipButtonBusy(true, "ZIP-bestand maken...");
     try {
       setStatus("ZIP-bestand voorbereiden…");
-      const { groups, readyDownloads, completed } = await buildSplitDownloads({ voiceId, text, modelId, outputFormat });
+      const result = await buildSplitDownloads({ voiceId, text, modelId, outputFormat });
+      if (!result) return;
+      const { groups, readyDownloads, completed, startNumber } = result;
       const zip = new JSZip();
       for (const item of readyDownloads) {
-        const zipEntryFilename = buildIndexedDownloadFilename(item, readyDownloads.length);
+        const zipEntryFilename = buildIndexedDownloadFilename(item, startNumber);
         zip.file(zipEntryFilename, item.blob);
         if (zipEntryFilename !== item.filename) {
           log(`ZIP-bestandsnaam [deel ${item.index}]: ${zipEntryFilename}`);
@@ -1745,6 +1774,8 @@
   els.btnDownloadSplitFiles?.addEventListener("click", onDownloadSplitFiles);
   els.btnDownloadSplitZip?.addEventListener("click", onDownloadSplitZip);
   els.chkUseCustomDownloadFilename?.addEventListener("change", updateCustomDownloadFilenameState);
+  els.chkIndexFilenames?.addEventListener("change", updateDownloadStartNumberState);
+  els.downloadStartNumber?.addEventListener("input", () => els.downloadStartNumber.setCustomValidity(""));
   els.btnRefreshCredits?.addEventListener("click", () => { void loadElevenLabsCredits(); });
   els.btnVoiceInfo?.addEventListener("click", onVoiceInfoClick);
   els.btnSignIn?.addEventListener("click", () => { void signIn(); });
@@ -1771,6 +1802,7 @@
   if (els.btnStop) els.btnStop.disabled = true;
   if (els.btnDownload) els.btnDownload.disabled = true;
   updateCustomDownloadFilenameState({ focus: false });
+  updateDownloadStartNumberState();
   updateProducedAudioButtons(false);
 
   loadPrefs();
