@@ -45,6 +45,8 @@
     btnAppendHashPerLine: $("btnAppendHashPerLine"),
     btnDownload: $("btnDownload"),
     btnProduceMergedJwt: $("btnProduceMergedJwt"),
+    produceAudioLabel: $("produceAudioLabel"),
+    produceAudioStatus: $("produceAudioStatus"),
     btnPlayMerged: $("btnPlayMerged"),
     btnDownloadMergedFile: $("btnDownloadMergedFile"),
     btnDownloadSplitFiles: $("btnDownloadSplitFiles"),
@@ -73,7 +75,6 @@
   let sbConfig = null;
   let savedVoiceIdPref = "";
   let preferredModelId = "";
-  let preparedMergedSources = [];
   const voiceInfoById = new Map();
   const FIXED_OUTPUT_FORMAT = "mp3_44100_128";
   const BRAILLE_AUDIO_BASE_URL = "https://www.tastenbraille.com/braillestudio";
@@ -1463,12 +1464,16 @@
     }
   }
 
-  function setProduceMergedJwtButtonBusy(busy, label = "Maken") {
-    if (!els.btnProduceMergedJwt) return;
-    els.btnProduceMergedJwt.disabled = !!busy;
-    els.btnProduceMergedJwt.textContent = busy ? label : "Maken";
-    updateProducedAudioButtons(!!busy);
-    updateSplitDownloadButtons(!!busy);
+  function setProduceAudioState(label, message, busy = false) {
+    const button = els.btnProduceMergedJwt;
+    if (!button) return;
+    button.disabled = busy;
+    const buttonLabel = els.produceAudioLabel || button;
+    buttonLabel.textContent = label;
+    button.title = message;
+    if (els.produceAudioStatus) els.produceAudioStatus.textContent = message;
+    updateProducedAudioButtons(busy);
+    updateSplitDownloadButtons(busy);
   }
 
   function hasProducedAudio() {
@@ -1580,148 +1585,102 @@
     }
   }
 
-  async function onMakePartsMergedJwt() {
-    const voiceId = (els.voiceId?.value || "").trim();
-    const text = (els.text?.value || "").trim();
-    const modelId = getSelectedModelId();
-    const outputFormat = FIXED_OUTPUT_FORMAT;
-    if (!voiceId || !text) {
-      log("Verplichte velden ontbreken voor JWT-fragmenten: stem en tekst.");
-      setStatus("Invoer ontbreekt");
-      return;
-    }
-
-    setProduceMergedJwtButtonBusy(true, "JWT-delen...");
-    try {
-      setStatus("JWT-fragmenten voorbereiden…");
-      const segments = parseMixedTextSegments(text);
-      const sources = [];
-      const stem = `merged-${Date.now()}`;
-      let partNo = 1;
-      for (const seg of segments) {
-        if (seg.type === "speech") {
-          const normalized = seg.value.replace(/\.mp3$/i, "");
-          sources.push(`${SPEECH_BASE_PATH}${normalized}.mp3`);
-          continue;
-        }
-        if (seg.type === "general") {
-          const normalized = seg.value.replace(/\.mp3$/i, "");
-          sources.push(`${GENERAL_BASE_PATH}${normalized}.mp3`);
-          continue;
-        }
-        const blob = await synthesizeTextToMp3BlobViaTtsProxy({ voiceId, text: seg.value, modelId, outputFormat });
-        const partFilename = `${stem}-part-${String(partNo).padStart(3, "0")}.mp3`;
-        await uploadBlobToStoryEndpoint(blob, {
-          path: MIXED_MERGE_PARTS_PATH,
-          audiofile: partFilename,
-        });
-        sources.push(`/${MIXED_MERGE_PARTS_PATH}/${partFilename}`);
-        partNo += 1;
+  async function makePartsMergedJwt({ voiceId, text, modelId, outputFormat }) {
+    const segments = parseMixedTextSegments(text);
+    const sources = [];
+    const stem = `merged-${Date.now()}`;
+    let partNo = 1;
+    for (const seg of segments) {
+      if (seg.type === "speech") {
+        const normalized = seg.value.replace(/\.mp3$/i, "");
+        sources.push(`${SPEECH_BASE_PATH}${normalized}.mp3`);
+        continue;
       }
-
-      preparedMergedSources = sources;
-      log(`JWT-fragmenten gereed: ${sources.length} bron${sources.length === 1 ? "" : "nen"}.`);
-      setStatus("Gereed");
-    } catch (e) {
-      log(`Maken van JWT-fragmenten mislukt: ${e?.message || e}`);
-      setStatus("Fout");
-    } finally {
-      setProduceMergedJwtButtonBusy(false);
+      if (seg.type === "general") {
+        const normalized = seg.value.replace(/\.mp3$/i, "");
+        sources.push(`${GENERAL_BASE_PATH}${normalized}.mp3`);
+        continue;
+      }
+      const blob = await synthesizeTextToMp3BlobViaTtsProxy({ voiceId, text: seg.value, modelId, outputFormat });
+      const partFilename = `${stem}-part-${String(partNo).padStart(3, "0")}.mp3`;
+      await uploadBlobToStoryEndpoint(blob, {
+        path: MIXED_MERGE_PARTS_PATH,
+        audiofile: partFilename,
+      });
+      sources.push(`/${MIXED_MERGE_PARTS_PATH}/${partFilename}`);
+      partNo += 1;
     }
+
+    log(`JWT-fragmenten gereed: ${sources.length} bron${sources.length === 1 ? "" : "nen"}.`);
+    return sources;
   }
 
-  async function onMergeMergedJwt() {
-    if (!preparedMergedSources.length) {
-      log("Er zijn nog geen voorbereide bronnen. Maak eerst de JWT-fragmenten.");
-      setStatus("Invoer ontbreekt");
-      return;
+  async function mergeProducedParts(sources) {
+    const mergeRes = await fetchWithJwtRetry("merge-proxy", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+      },
+      body: JSON.stringify({
+        outputDir: MIXED_MERGE_OUTPUT_DIR,
+        sources,
+        outputFilename: MIXED_MERGE_OUTPUT_FILENAME,
+        gapMs: getMergeGapMs(),
+        debug: true,
+        tryCopyFirst: false,
+      }),
+    });
+
+    const mergeBodyText = await mergeRes.text().catch(() => "");
+    let mergeBody = null;
+    try { mergeBody = mergeBodyText ? JSON.parse(mergeBodyText) : null; } catch {}
+    if (!mergeRes.ok || mergeBody?.ok === false) {
+      throw new Error(`Samenvoegen van gemengde audio mislukt (${mergeRes.status}). ${mergeBodyText}`.trim());
     }
 
-    setProduceMergedJwtButtonBusy(true, "Samenvoegen...");
-    try {
-      setStatus("Samenvoegen via JWT…");
-      const mergeRes = await fetchWithJwtRetry("merge-proxy", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "Accept": "application/json",
-        },
-        body: JSON.stringify({
-          outputDir: MIXED_MERGE_OUTPUT_DIR,
-          sources: preparedMergedSources,
-          outputFilename: MIXED_MERGE_OUTPUT_FILENAME,
-          gapMs: getMergeGapMs(),
-          debug: true,
-          tryCopyFirst: false,
-        }),
-      });
-
-      const mergeBodyText = await mergeRes.text().catch(() => "");
-      let mergeBody = null;
-      try { mergeBody = mergeBodyText ? JSON.parse(mergeBodyText) : null; } catch {}
-      if (!mergeRes.ok || mergeBody?.ok === false) {
-        throw new Error(`Samenvoegen van gemengde audio mislukt (${mergeRes.status}). ${mergeBodyText}`.trim());
-      }
-
-      const outputUrl = mergeBody?.outputUrl || mergeBody?.url || buildAudioUrl(`${MIXED_MERGE_OUTPUT_DIR}${MIXED_MERGE_OUTPUT_FILENAME}`);
-      mergedAudioVersion = String(Date.now());
-      stopMergedPlayback();
-      updateProducedAudioButtons(false);
-      log(`Samengevoegd bestand gemaakt: ${outputUrl}`);
-      setStatus("Gereed");
-    } catch (e) {
-      log(`Samenvoegen via JWT mislukt: ${e?.message || e}`);
-      setStatus("Fout");
-    } finally {
-      setProduceMergedJwtButtonBusy(false);
-    }
+    const outputUrl = mergeBody?.outputUrl || mergeBody?.url || buildAudioUrl(`${MIXED_MERGE_OUTPUT_DIR}${MIXED_MERGE_OUTPUT_FILENAME}`);
+    mergedAudioVersion = String(Date.now());
+    stopMergedPlayback();
+    log(`Samengevoegd bestand gemaakt: ${outputUrl}`);
   }
 
   async function onProduceMergedJwt() {
-    clearProducedAudioForNewRun();
-    setProduceMergedJwtButtonBusy(true, "Maken...");
-    try {
-      if (!requiresAuth) {
-        await onProduceLocalTts();
-        return;
-      }
-      await onMakePartsMergedJwt();
-      if (!preparedMergedSources.length) {
-        throw new Error("Na het voorbereiden zijn geen bronnen beschikbaar.");
-      }
-      await onMergeMergedJwt();
-    } catch (e) {
-      log(`Maken mislukt: ${e?.message || e}`);
-      setStatus("Fout");
-    } finally {
-      setProduceMergedJwtButtonBusy(false);
-    }
-  }
-
-  async function onProduceLocalTts() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
-    const modelId = getSelectedModelId();
-    const outputFormat = FIXED_OUTPUT_FORMAT;
-
-    persistVoiceId(voiceId);
-
     if (!voiceId || !text) {
-      log("Verplichte velden ontbreken: stem en tekst zijn verplicht.");
-      setStatus("Invoer ontbreekt");
+      const message = "Kies een stem en vul tekst in.";
+      log(message);
+      setProduceAudioState("Invoer nodig", message);
       return;
     }
 
-    const segments = parseMixedTextSegments(text);
+    const modelId = getSelectedModelId();
+    const outputFormat = FIXED_OUTPUT_FORMAT;
+    clearProducedAudioForNewRun();
+    setProduceAudioState("Bezig…", "De audio wordt gemaakt.", true);
+    try {
+      if (requiresAuth) {
+        const sources = await makePartsMergedJwt({ voiceId, text, modelId, outputFormat });
+        await mergeProducedParts(sources);
+      } else {
+        await produceLocalTts({ voiceId, text, modelId, outputFormat });
+      }
+      setProduceAudioState("Klaar", "De audio is klaar. Klik om opnieuw te maken.");
+    } catch (e) {
+      log(`Maken mislukt: ${e?.message || e}`);
+      setProduceAudioState("Mislukt", "Het maken van de audio is mislukt. Klik om opnieuw te proberen.");
+    }
+  }
 
-    setStatus("Maken...");
+  async function produceLocalTts({ voiceId, text, modelId, outputFormat }) {
+    persistVoiceId(voiceId);
+    const segments = parseMixedTextSegments(text);
     const blob = await buildLocalMixedAudioBlob(segments, { voiceId, modelId, outputFormat });
     setLastAudio(blob, { voiceId, modelId });
     publicMergedObjectUrl = URL.createObjectURL(blob);
     stopMergedPlayback();
-    updateProducedAudioButtons(false);
     log(`Lokale ElevenLabs-audio gemaakt: ${lastAudioFilename || "elevenlabs.mp3"}`);
-    setStatus("Gereed");
   }
 
   // Wire up

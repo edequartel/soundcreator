@@ -161,8 +161,8 @@ $isDeveloper = audiocreator_is_developer();
 
                     <div class="btn-list audio-actions">
                       <button id="btnProduceMergedJwt" class="btn btn-primary" type="button">
-                        <i class="ti ti-player-record-filled me-1"></i>
-                        Maken
+                        <i class="ti ti-player-record-filled me-1" aria-hidden="true"></i>
+                        <span id="produceAudioLabel">Maken</span>
                       </button>
                       <button id="btnPlayMerged" class="btn" type="button">
                         <i class="ti ti-player-play me-1"></i>
@@ -174,6 +174,7 @@ $isDeveloper = audiocreator_is_developer();
                       </button>
                     </div>
                   </div>
+                  <div id="produceAudioStatus" class="visually-hidden" role="status"></div>
                 </div>
 
                 <div class="col-12">
