@@ -1338,6 +1338,20 @@
     log("Tekst gewist.");
   }
 
+  function onAudioShortcut(event) {
+    if (event.defaultPrevented || event.isComposing || !event.altKey || event.shiftKey || event.ctrlKey || event.metaKey) return;
+    if (document.querySelector("dialog[open]")) return;
+
+    // macOS may report an Option-modified character instead of the letter.
+    const key = /^[a-z]$/i.test(event.key) ? event.key.toUpperCase() : event.code.slice(3);
+    const buttons = { M: els.btnProduceMergedJwt, A: els.btnPlayMerged, W: els.btnClearText };
+    const button = buttons[key];
+    if (!button) return;
+
+    event.preventDefault();
+    if (!event.repeat && !button.disabled) button.click();
+  }
+
   function setLogVisible(visible) {
     if (!els.logPanel) return;
     els.logPanel.hidden = !visible;
@@ -1686,7 +1700,7 @@
   // Wire up
   els.btnPlay?.addEventListener("click", onPlay);
   els.btnStop?.addEventListener("click", onStop);
-  els.btnClearText?.addEventListener("click", onClearText); // <-- added
+  els.btnClearText?.addEventListener("click", onClearText);
   els.btnAppendHashPerLine?.addEventListener("click", onAppendHashPerLine);
   els.btnToggleLog?.addEventListener("click", onToggleLog);
   els.btnCopyLog?.addEventListener("click", () => { void onCopyLog(); });
@@ -1696,6 +1710,7 @@
   els.btnDownload?.addEventListener("click", onDownload);
   els.btnProduceMergedJwt?.addEventListener("click", onProduceMergedJwt);
   els.btnPlayMerged?.addEventListener("click", onPlayMerged);
+  if (els.produceAudioLabel) document.addEventListener("keydown", onAudioShortcut);
   els.btnDownloadMergedFile?.addEventListener("click", onDownloadMergedFile);
   els.btnDownloadSplitFiles?.addEventListener("click", onDownloadSplitFiles);
   els.btnDownloadSplitZip?.addEventListener("click", onDownloadSplitZip);

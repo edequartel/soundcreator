@@ -146,7 +146,7 @@ $isDeveloper = audiocreator_is_developer();
                 <div class="col-12">
                   <div class="audio-toolbar">
                     <div class="audio-edit-actions">
-                      <button id="clearTextBtn" class="btn" type="button">
+                      <button id="clearTextBtn" class="btn" type="button" aria-keyshortcuts="Alt+W">
                         <i class="ti ti-eraser me-1"></i>
                         Tekst wissen
                       </button>
@@ -160,11 +160,11 @@ $isDeveloper = audiocreator_is_developer();
                     </div>
 
                     <div class="btn-list audio-actions">
-                      <button id="btnProduceMergedJwt" class="btn btn-primary" type="button">
+                      <button id="btnProduceMergedJwt" class="btn btn-primary" type="button" aria-keyshortcuts="Alt+M">
                         <i class="ti ti-player-record-filled me-1" aria-hidden="true"></i>
                         <span id="produceAudioLabel">Maken</span>
                       </button>
-                      <button id="btnPlayMerged" class="btn" type="button">
+                      <button id="btnPlayMerged" class="btn" type="button" aria-keyshortcuts="Alt+A">
                         <i class="ti ti-player-play me-1"></i>
                         Afspelen
                       </button>
@@ -301,6 +301,13 @@ $isDeveloper = audiocreator_is_developer();
             <li>Gebruik <strong>Afspelen</strong> om het resultaat te controleren.</li>
             <li>Klik op <strong>Downloaden</strong> om het gemaakte MP3-bestand op te slaan.</li>
           </ol>
+          <h3 class="h4">Sneltoetsen</h3>
+          <ul>
+            <li><kbd>Alt</kbd> + <kbd>M</kbd> · Maken</li>
+            <li><kbd>Alt</kbd> + <kbd>A</kbd> · Afspelen of pauzeren</li>
+            <li><kbd>Alt</kbd> + <kbd>W</kbd> · Tekst wissen</li>
+          </ul>
+          <p>Gebruik op een Mac de Option-toets als Alt.</p>
           <p class="text-secondary mb-0">Werkt er iets niet? Controleer of er tekst is ingevuld en of er een stem geselecteerd is.</p>
         </div>
         <div class="modal-footer">
