@@ -14,6 +14,10 @@ function json_response(array $payload, int $status = 200): never
     exit;
 }
 
+if (!audiocreator_is_developer()) {
+    json_response(['ok' => false, 'error' => 'Ontwikkelaarstoegang vereist.'], 403);
+}
+
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     json_response(['ok' => false, 'error' => 'Gebruik POST om via Git bij te werken.'], 405);
 }

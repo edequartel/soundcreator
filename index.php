@@ -73,10 +73,12 @@ $isDeveloper = audiocreator_is_developer();
             <i class="ti ti-book-2 me-1"></i>
             Instructies
           </a>
-          <button id="btnGitPull" type="button" class="btn">
-            <i class="ti ti-git-pull-request me-1"></i>
-            <span id="btnGitPullLabel">Bijwerken</span>
-          </button>
+          <?php if ($isDeveloper): ?>
+            <button id="btnGitPull" type="button" class="btn">
+              <i class="ti ti-git-pull-request me-1"></i>
+              <span id="btnGitPullLabel">Bijwerken</span>
+            </button>
+          <?php endif; ?>
           <form method="post">
             <input type="hidden" name="action" value="logout" />
             <button type="submit" class="btn btn-icon" aria-label="Uitloggen">
