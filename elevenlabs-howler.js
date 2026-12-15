@@ -48,6 +48,7 @@
     produceAudioLabel: $("produceAudioLabel"),
     produceAudioStatus: $("produceAudioStatus"),
     btnPlayMerged: $("btnPlayMerged"),
+    playAudioLabel: $("playAudioLabel"),
     btnDownloadMergedFile: $("btnDownloadMergedFile"),
     btnDownloadSplitFiles: $("btnDownloadSplitFiles"),
     btnDownloadSplitZip: $("btnDownloadSplitZip"),
@@ -1526,8 +1527,8 @@
   }
 
   function setMergedPlayButtonText(isPlaying) {
-    if (!els.btnPlayMerged) return;
-    els.btnPlayMerged.textContent = isPlaying ? "Pauzeren" : "Afspelen";
+    const label = els.playAudioLabel || els.btnPlayMerged;
+    if (label) label.textContent = isPlaying ? "Pauzeren" : "Afspelen";
   }
 
   function stopMergedPlayback() {

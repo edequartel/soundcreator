@@ -38,6 +38,24 @@
   gap: 0.5rem;
 }
 
+.audio-button-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.audio-shortcut {
+  padding: 0.0625rem 0.25rem;
+  border: 1px solid currentColor;
+  border-radius: 0.25rem;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  font-size: 0.75em;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
 .audio-download-options {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -233,6 +251,11 @@
     padding-right: 0.5rem;
     min-width: 0;
     white-space: normal;
+  }
+
+  .audio-button-label {
+    flex-direction: column;
+    gap: 0.25rem;
   }
 
   .audio-export-actions > .btn {

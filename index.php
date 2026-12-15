@@ -149,6 +149,7 @@ $isDeveloper = audiocreator_is_developer();
                       <button id="clearTextBtn" class="btn" type="button" aria-keyshortcuts="Alt+W">
                         <i class="ti ti-eraser me-1"></i>
                         Tekst wissen
+                        <kbd class="audio-shortcut ms-2" aria-hidden="true">Alt+W</kbd>
                       </button>
                       <button id="btnAppendHashPerLine" class="btn" type="button" aria-label="# achter elke regel">
                         <i class="ti ti-hash me-1" aria-hidden="true"></i>
@@ -162,11 +163,17 @@ $isDeveloper = audiocreator_is_developer();
                     <div class="btn-list audio-actions">
                       <button id="btnProduceMergedJwt" class="btn btn-primary" type="button" aria-keyshortcuts="Alt+M">
                         <i class="ti ti-player-record-filled me-1" aria-hidden="true"></i>
-                        <span id="produceAudioLabel">Maken</span>
+                        <span class="audio-button-label">
+                          <span id="produceAudioLabel">Maken</span>
+                          <kbd class="audio-shortcut" aria-hidden="true">Alt+M</kbd>
+                        </span>
                       </button>
                       <button id="btnPlayMerged" class="btn" type="button" aria-keyshortcuts="Alt+A">
-                        <i class="ti ti-player-play me-1"></i>
-                        Afspelen
+                        <i class="ti ti-player-play me-1" aria-hidden="true"></i>
+                        <span class="audio-button-label">
+                          <span id="playAudioLabel">Afspelen</span>
+                          <kbd class="audio-shortcut" aria-hidden="true">Alt+A</kbd>
+                        </span>
                       </button>
                       <button id="btnDownloadMergedFile" class="btn" type="button">
                         <i class="ti ti-download me-1"></i>
