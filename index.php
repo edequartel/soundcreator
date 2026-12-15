@@ -66,12 +66,10 @@ $isDeveloper = audiocreator_is_developer();
           Sound Creator
         </div>
         <div class="ms-auto d-flex gap-2">
-          <button id="btnSoundHelp" type="button" class="btn btn-icon" aria-label="Help: sounds genereren" aria-controls="soundHelpModal">
-            <i class="ti ti-help-circle"></i>
-          </button>
-          <a class="btn" href="./instructions.php">
+          <a class="btn" href="./instructions.php" target="_blank" rel="noopener">
             <i class="ti ti-book-2 me-1"></i>
             Instructies
+            <span class="visually-hidden">(opent in een nieuw tabblad)</span>
           </a>
           <?php if ($isDeveloper): ?>
             <button id="btnGitPull" type="button" class="btn">
@@ -290,37 +288,6 @@ $isDeveloper = audiocreator_is_developer();
             Stem openen in ElevenLabs
           </a>
           <button type="submit" class="btn btn-primary">Sluiten</button>
-        </div>
-      </form>
-    </div>
-  </dialog>
-
-  <dialog class="voice-info-dialog sound-help-dialog" id="soundHelpModal" aria-labelledby="soundHelpTitle">
-    <div class="modal-content">
-      <form method="dialog">
-        <div class="modal-header">
-          <h2 class="modal-title" id="soundHelpTitle">Sounds genereren</h2>
-          <button type="submit" class="btn-close" aria-label="Sluiten"></button>
-        </div>
-        <div class="modal-body">
-          <ol class="sound-help-steps">
-            <li>Kies bovenaan de stem waarmee de tekst moet worden uitgesproken.</li>
-            <li>Typ of plak de tekst in het tekstvak. Gebruik korte alinea's voor een natuurlijker resultaat.</li>
-            <li>Klik op <strong>Maken</strong> en wacht tot de audio klaar is.</li>
-            <li>Gebruik <strong>Afspelen</strong> om het resultaat te controleren.</li>
-            <li>Klik op <strong>Downloaden</strong> om het gemaakte MP3-bestand op te slaan.</li>
-          </ol>
-          <h3 class="h4">Sneltoetsen</h3>
-          <ul>
-            <li><kbd>Alt</kbd> + <kbd>M</kbd> · Maken</li>
-            <li><kbd>Alt</kbd> + <kbd>A</kbd> · Afspelen of pauzeren</li>
-            <li><kbd>Alt</kbd> + <kbd>W</kbd> · Tekst wissen</li>
-          </ul>
-          <p>Gebruik op een Mac de Option-toets als Alt.</p>
-          <p class="text-secondary mb-0">Werkt er iets niet? Controleer of er tekst is ingevuld en of er een stem geselecteerd is.</p>
-        </div>
-        <div class="modal-footer">
-          <button type="submit" class="btn btn-primary">Begrepen</button>
         </div>
       </form>
     </div>

@@ -3,14 +3,24 @@
 Sound Creator combineert door ElevenLabs gegenereerde spraak met bestaande
 online MP3-bestanden tot één downloadbaar MP3-bestand.
 
-## Stappen
+## Audio maken
 
-1. Selecteer een stem. Eleven v4 is het standaardmodel voor audiotags tussen vierkante haken.
-2. Stel de pauze tussen de fragmenten in.
-3. Voer tekst en eventueel audiolabels in.
-4. Klik op **Maken**.
+1. Kies bovenaan de stem waarmee je de tekst wilt laten uitspreken.
+2. Stel zo nodig de pauze tussen de fragmenten in.
+3. Typ of plak de tekst in het tekstvak. Gebruik korte alinea’s voor een natuurlijker resultaat. Je kunt audiolabels toevoegen voor bestaande geluidsbestanden. Voor audiotags tussen vierkante haken gebruikt Sound Creator standaard Eleven v4.
+4. Klik op **Maken**. De knop toont tijdens het maken **Bezig…**. Zodra de audio klaar is, toont de knop **Klaar** en klinkt er een kort signaal.
 5. Gebruik **Afspelen** om het resultaat te controleren.
-6. Gebruik **Downloaden** om het samengevoegde MP3-bestand op te slaan.
+6. Klik op **Downloaden** om het samengevoegde MP3-bestand op te slaan.
+
+Werkt er iets niet? Controleer of je een stem hebt gekozen en tekst hebt ingevuld.
+
+## Sneltoetsen
+
+- `Alt+M` voor **Maken**.
+- `Alt+A` voor **Afspelen** of **Pauzeren**.
+- `Alt+W` voor **Tekst wissen**.
+
+Gebruik op een Mac de Option-toets (⌥) als Alt.
 
 ## Audiolabels gebruiken
 
