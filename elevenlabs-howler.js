@@ -89,6 +89,7 @@
   const LOCAL_FFMPEG_WASM_URL = "./ffmpeg/ffmpeg-core.wasm";
   const requiresAuth = !!(els.authSection || els.protectedContent);
   let publicMergedObjectUrl = null;
+  let productionSoundContext = null;
   let localFfmpegPromise = null;
   const STORAGE = Object.freeze({
     voiceId: "elevenlabs.voiceId",
@@ -1659,6 +1660,41 @@
     log(`Samengevoegd bestand gemaakt: ${outputUrl}`);
   }
 
+  function prepareProductionSound() {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) return;
+    try {
+      productionSoundContext ??= new AudioContext();
+      // Unlock playback while the click or shortcut is still active.
+      if (productionSoundContext.state !== "running") {
+        void productionSoundContext.resume().catch(() => {});
+      }
+    } catch {
+      // Audio generation also works without the notification sound.
+    }
+  }
+
+  function playProductionSound() {
+    const context = productionSoundContext;
+    if (context?.state !== "running") return;
+    try {
+      const tone = context.createOscillator();
+      const volume = context.createGain();
+      const start = context.currentTime;
+      const end = start + 0.26;
+      tone.frequency.setValueAtTime(660, start);
+      tone.frequency.setValueAtTime(880, start + 0.10);
+      volume.gain.setValueAtTime(0, start);
+      volume.gain.linearRampToValueAtTime(0.10, start + 0.02);
+      volume.gain.linearRampToValueAtTime(0, end);
+      tone.connect(volume).connect(context.destination);
+      tone.start(start);
+      tone.stop(end);
+    } catch {
+      // Keep the finished MP3 available if notification playback fails.
+    }
+  }
+
   async function onProduceMergedJwt() {
     const voiceId = (els.voiceId?.value || "").trim();
     const text = (els.text?.value || "").trim();
@@ -1672,6 +1708,7 @@
     const modelId = getSelectedModelId();
     const outputFormat = FIXED_OUTPUT_FORMAT;
     clearProducedAudioForNewRun();
+    prepareProductionSound();
     setProduceAudioState("Bezig…", "De audio wordt gemaakt.", true);
     try {
       if (requiresAuth) {
@@ -1681,6 +1718,7 @@
         await produceLocalTts({ voiceId, text, modelId, outputFormat });
       }
       setProduceAudioState("Klaar", "De audio is klaar. Klik om opnieuw te maken.");
+      playProductionSound();
     } catch (e) {
       log(`Maken mislukt: ${e?.message || e}`);
       setProduceAudioState("Mislukt", "Het maken van de audio is mislukt. Klik om opnieuw te proberen.");
