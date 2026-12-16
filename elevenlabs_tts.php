@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/auth_guard.php';
+require_once __DIR__ . '/voice_language.php';
 require __DIR__ . '/config.php';
 
 audiocreator_require_json_auth();
@@ -93,23 +94,24 @@ function configured_voices(array $config): array
             'name' => trim((string)($voice['name'] ?? $slug)),
             'voice_id' => $voiceId,
             'language' => trim((string)($voice['language'] ?? '')),
+            'language_code' => voice_language_code($voice),
             'voice_link' => trim((string)($voice['voice_link'] ?? '')),
         ];
     }
     return $voices;
 }
 
-function assert_allowed_voice(string $voiceId, array $config): void
+function allowed_voice_language_code(string $voiceId, array $config): string
 {
     foreach (configured_voices($config) as $voice) {
         if (hash_equals($voice['voice_id'], $voiceId)) {
-            return;
+            return $voice['language_code'];
         }
     }
 
     $defaultVoiceId = trim((string)($config['default_voice_id'] ?? ''));
     if ($defaultVoiceId !== '' && hash_equals($defaultVoiceId, $voiceId)) {
-        return;
+        return '';
     }
 
     json_response(['error' => 'Deze stem is niet toegestaan volgens de afgeschermde configuratie.'], 400);
@@ -240,12 +242,15 @@ if ($voiceId === '') {
     json_response(['error' => 'Een stem-ID is verplicht.'], 400);
 }
 
-assert_allowed_voice($voiceId, $config);
+$languageCode = allowed_voice_language_code($voiceId, $config);
 
 $elevenlabsPayload = [
     'text' => $text,
     'model_id' => $modelId,
 ];
+if ($languageCode !== '' && $modelId !== 'eleven_multilingual_v2') {
+    $elevenlabsPayload['language_code'] = $languageCode;
+}
 if (isset($payload['voice_settings']) && is_array($payload['voice_settings'])) {
     $elevenlabsPayload['voice_settings'] = $payload['voice_settings'];
 }

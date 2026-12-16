@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/auth_guard.php';
+require_once __DIR__ . '/voice_language.php';
 
 const LOCAL_ELEVENLABS_CONFIG_PATH = '/Users/ericdequartel/Library/Containers/com.eltima.cmd1.mas/Data/.COVolumes/_Bluehost/private/elevenlabs_config.php';
 
@@ -172,6 +173,12 @@ function add_voice_update(array $config, array $values, ?string $editSlug, bool 
     $voice['name'] = $values['name'];
     $voice['voice_id'] = $values['voice_id'];
     $voice['language'] = $values['language'];
+    $code = voice_language_code($values);
+    if ($code !== '') {
+        $voice['language_code'] = $code;
+    } elseif (($previous['language'] ?? '') !== $values['language']) {
+        unset($voice['language_code']);
+    }
     if ($values['voice_link'] === '') {
         unset($voice['voice_link']);
     } else {
@@ -354,7 +361,13 @@ try {
                   </div>
                   <div class="col-12 col-md-6">
                     <label class="form-label" for="language">Taal</label>
-                    <input id="language" class="form-control" name="language" value="<?= add_voice_escape($values['language']) ?>" required />
+                    <input id="language" list="voiceLanguages" class="form-control" name="language" value="<?= add_voice_escape($values['language']) ?>" required />
+                    <datalist id="voiceLanguages">
+                      <option value="Nederlands">nl</option>
+                      <option value="Engels">en</option>
+                      <option value="Duits">de</option>
+                      <option value="Spaans">es</option>
+                    </datalist>
                   </div>
                   <div class="col-12 col-md-6">
                     <label class="form-label" for="voice_link">ElevenLabs-link</label>
@@ -391,6 +404,7 @@ try {
                     <th>Sleutel</th>
                     <th>Naam</th>
                     <th>Taal</th>
+                    <th>Taalcode</th>
                     <th>Stem-ID</th>
                     <th class="w-1"></th>
                   </tr>
@@ -402,6 +416,7 @@ try {
                         <td><code><?= add_voice_escape((string)$slug) ?></code></td>
                         <td><?= add_voice_escape((string)($voice['name'] ?? '')) ?></td>
                         <td><?= add_voice_escape((string)($voice['language'] ?? '')) ?></td>
+                        <td><?= add_voice_escape(voice_language_code($voice) ?: "–") ?></td>
                         <td><code><?= add_voice_escape((string)($voice['voice_id'] ?? '')) ?></code></td>
                         <td>
                           <div class="d-flex gap-2">

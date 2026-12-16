@@ -323,6 +323,7 @@
       voiceInfoById.set(option.value, {
         name: labelName,
         language: labelLanguage,
+        languageCode: row.language_code || "",
         voiceId: option.value,
         link: voiceLink,
       });
@@ -354,7 +355,9 @@
     const info = voiceInfoById.get(voiceId);
     if (!info) return;
     if (els.voiceInfoName) els.voiceInfoName.textContent = info.name || "-";
-    if (els.voiceInfoLanguage) els.voiceInfoLanguage.textContent = info.language || "-";
+    if (els.voiceInfoLanguage) {
+      els.voiceInfoLanguage.textContent = info.languageCode ? `${info.language} (${info.languageCode})` : info.language || "-";
+    }
     if (els.voiceInfoId) els.voiceInfoId.textContent = info.voiceId || "-";
     if (els.voiceInfoLink) {
       els.voiceInfoLink.hidden = !info.link;
@@ -668,8 +671,36 @@
     return `${BRAILLE_AUDIO_BASE_URL}${p.startsWith("/") ? p : `/${p}`}`;
   }
 
+  const digitPronunciations = [
+    { code: "nl", languages: ["nederlands", "dutch", "vlaams", "flemish"],
+      digits: ["nul", "één", "twee", "drie", "vier", "vijf", "zes", "zeven", "acht", "negen"] },
+    { code: "de", languages: ["duits", "deutsch", "german"],
+      digits: ["null", "eins", "zwei", "drei", "vier", "fünf", "sechs", "sieben", "acht", "neun"] },
+    { code: "es", languages: ["spaans", "español", "espanol", "spanish", "castellano"],
+      digits: ["cero", "uno", "dos", "tres", "cuatro", "cinco", "seis", "siete", "ocho", "nueve"] },
+    { code: "en", languages: ["engels", "english"],
+      digits: ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"] },
+    { code: "fr", languages: ["frans", "français", "francais", "french"],
+      digits: ["zéro", "un", "deux", "trois", "quatre", "cinq", "six", "sept", "huit", "neuf"] },
+    { code: "it", languages: ["italiaans", "italiano", "italian"],
+      digits: ["zero", "uno", "due", "tre", "quattro", "cinque", "sei", "sette", "otto", "nove"] },
+    { code: "pt", languages: ["portugees", "português", "portugues", "portuguese"],
+      digits: ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"] },
+  ];
+
   async function synthesizeTextToMp3BlobViaTtsProxy({ voiceId, text, modelId, outputFormat }) {
     const payload = { text, voiceId, modelId, outputFormat };
+    const voice = voiceInfoById.get(voiceId);
+    const [label] = (voice?.language || "").trim().toLowerCase().split(/[\s_(-]/);
+    const language = voice?.languageCode || label;
+    const match = digitPronunciations.find(({ code, languages }) => code === language || languages.includes(language));
+    const code = match?.code;
+    if (modelId !== "eleven_multilingual_v2" && ["nl", "de", "es", "en"].includes(code)) {
+      payload.language_code = code;
+    } else if (match && /^\d$/.test(text)) {
+      // Zonder taalcode geven losse cijfers de taalherkenning geen context.
+      payload.text = match.digits[Number(text)];
+    }
     if (modelId === "eleven_v3") {
       payload.voice_settings = { ttd_stability: 0.5 };
     }
